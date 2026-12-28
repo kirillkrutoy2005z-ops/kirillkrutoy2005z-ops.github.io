@@ -103,38 +103,113 @@ const editAbout = document.getElementById("edit-about");
 const saveAbout = document.getElementById("save-about");
 const cancelAbout = document.getElementById("cancel-about");
 
-try {
-    const savedText = localStorage.getItem("about-text");
+let canEditAbout = false;
+let aboutLoaded = false;
 
-    if (savedText !== null) {
-        aboutText.textContent = savedText;
+editAbout.hidden = true;
+aboutEditor.hidden = true;
+
+const aboutStatus = document.createElement("p");
+aboutStatus.setAttribute("role", "status");
+aboutStatus.hidden = true;
+aboutEditor.after(aboutStatus);
+
+function showAboutStatus(message) {
+    aboutStatus.textContent = message;
+    aboutStatus.hidden = !message;
+}
+
+function updateAboutButton() {
+    editAbout.hidden =
+        !canEditAbout || !aboutLoaded || !aboutEditor.hidden;
+}
+
+async function loadAbout() {
+    try {
+        const { data, error } = await newsDb
+            .from("site_profile")
+            .select("about_text")
+            .eq("id", 1)
+            .single();
+
+        if (error) throw error;
+
+        aboutText.textContent = data.about_text;
+        aboutLoaded = true;
+        updateAboutButton();
+
+    } catch (error) {
+        showAboutStatus("Не удалось загрузить информацию о себе.");
     }
-} catch (error) {}
+}
 
 editAbout.addEventListener("click", () => {
+    if (!canEditAbout || !aboutLoaded) return;
+
     aboutInput.value = aboutText.textContent;
     aboutEditor.hidden = false;
-    editAbout.hidden = true;
+    updateAboutButton();
     aboutInput.focus();
-});
-
-saveAbout.addEventListener("click", () => {
-    aboutText.textContent = aboutInput.value.trim();
-
-    try {
-        localStorage.setItem("about-text", aboutText.textContent);
-    } catch (error) {
-        alert("Не удалось сохранить текст в браузере");
-    }
-
-    aboutEditor.hidden = true;
-    editAbout.hidden = false;
 });
 
 cancelAbout.addEventListener("click", () => {
     aboutEditor.hidden = true;
-    editAbout.hidden = false;
+    showAboutStatus("");
+    updateAboutButton();
 });
+
+saveAbout.addEventListener("click", async () => {
+    if (!canEditAbout || !newsDb) return;
+
+    const text = aboutInput.value.trim();
+
+    if (!text) {
+        showAboutStatus("Введите текст.");
+        return;
+    }
+
+    saveAbout.disabled = true;
+    cancelAbout.disabled = true;
+
+    try {
+        const { data, error } = await newsDb
+            .from("site_profile")
+            .update({ about_text: text })
+            .eq("id", 1)
+            .select("about_text")
+            .single();
+
+        if (error) throw error;
+
+        aboutText.textContent = data.about_text;
+        aboutEditor.hidden = true;
+        showAboutStatus("Изменения успешно сохранены!");
+        updateAboutButton();
+
+    } catch (error) {
+        showAboutStatus("Ошибка сохранения: " + error.message);
+    } finally {
+        saveAbout.disabled = false;
+        cancelAbout.disabled = false;
+    }
+});
+
+if (newsDb) {
+    newsDb.auth.onAuthStateChange((_event, session) => {
+        canEditAbout = session?.user?.id ===
+            "2fbc0033-1b88-46c9-922b-e8f5b7066f29";
+
+        if (!canEditAbout) {
+            aboutEditor.hidden = true;
+        }
+
+        updateAboutButton();
+    });
+
+    loadAbout();
+} else {
+    showAboutStatus("Нет подключения к базе данных.");
+}
  const addNews = document.getElementById("add-news");
 const newsForm = document.getElementById("news-form");
 const newsTitle = document.getElementById("news-title");
@@ -404,4 +479,278 @@ if (newsDb) {
     loadNews();
 } else {
     newsStatus.textContent = "Не удалось подключиться к Supabase.";
+}
+const galleryAdmin = document.getElementById("gallery-admin");
+const galleryFile = document.getElementById("gallery-file");
+const galleryUpload = document.getElementById("gallery-upload");
+const galleryStatus = document.getElementById("gallery-status");
+const galleryEmpty = document.getElementById("gallery-empty");
+const photoGallery = document.getElementById("photo-gallery");
+const galleryViewer = document.getElementById("gallery-viewer");
+const galleryLarge = document.getElementById("gallery-large");
+const galleryClose = document.getElementById("gallery-close");
+
+let galleryIsAdmin = false;
+let galleryBusy = false;
+
+function showGalleryStatus(message) {
+    galleryStatus.textContent = message;
+    galleryStatus.hidden = !message;
+}
+
+function updateGalleryButtons() {
+    galleryAdmin.hidden = !galleryIsAdmin;
+    galleryFile.disabled = galleryBusy;
+
+    galleryUpload.disabled =
+        !galleryIsAdmin ||
+        galleryBusy ||
+        !galleryFile.files.length;
+
+    photoGallery.querySelectorAll(".gallery-delete")
+        .forEach(button => {
+            button.hidden = !galleryIsAdmin;
+            button.disabled = galleryBusy;
+        });
+}
+
+function renderGallery(photos) {
+    photoGallery.replaceChildren();
+    galleryEmpty.hidden = photos.length > 0;
+
+    photos.forEach(photo => {
+        const { data } = newsDb.storage
+            .from("gallery")
+            .getPublicUrl(photo.name);
+
+        const card = document.createElement("article");
+        card.className = "gallery-card";
+
+        const preview = document.createElement("button");
+        preview.type = "button";
+        preview.className = "gallery-preview";
+
+        const img = document.createElement("img");
+        img.src = data.publicUrl;
+        img.alt = "Фотография";
+        img.loading = "lazy";
+
+        preview.append(img);
+
+        preview.addEventListener("click", () => {
+            galleryLarge.src = data.publicUrl;
+            galleryViewer.showModal();
+        });
+
+        const deleteButton = document.createElement("button");
+        deleteButton.type = "button";
+        deleteButton.className = "about-button gallery-delete";
+        deleteButton.textContent = "🗑 Удалить";
+        deleteButton.hidden = !galleryIsAdmin;
+
+        deleteButton.addEventListener("click", () => {
+            deleteGalleryPhoto(photo.name);
+        });
+
+        card.append(preview, deleteButton);
+        photoGallery.append(card);
+    });
+
+    updateGalleryButtons();
+}
+
+async function loadGallery() {
+    try {
+        const photos = [];
+        let offset = 0;
+
+        while (true) {
+            const { data, error } = await newsDb.storage
+                .from("gallery")
+                .list("", {
+                    limit: 100,
+                    offset: offset,
+                    sortBy: {
+                        column: "name",
+                        order: "desc"
+                    }
+                });
+
+            if (error) throw error;
+
+            photos.push(...data.filter(file => file.id));
+
+            if (data.length < 100) break;
+
+            offset += data.length;
+        }
+
+        renderGallery(photos);
+        showGalleryStatus("");
+        return true;
+
+    } catch (error) {
+        galleryEmpty.hidden = true;
+        showGalleryStatus("Ошибка загрузки: " + error.message);
+        return false;
+    }
+}
+
+galleryFile.addEventListener("change", () => {
+    updateGalleryButtons();
+    showGalleryStatus("");
+});
+
+galleryUpload.addEventListener("click", async () => {
+    if (!galleryIsAdmin || !newsDb || galleryBusy) return;
+
+    const file = galleryFile.files[0];
+
+    if (!file) return;
+
+    const extensions = {
+        "image/jpeg": "jpg",
+        "image/png": "png",
+        "image/webp": "webp"
+    };
+
+    const ext = extensions[file.type];
+
+    if (!ext) {
+        showGalleryStatus("Выбери JPG, PNG или WebP.");
+        return;
+    }
+
+    if (file.size > 10 * 1024 * 1024) {
+        showGalleryStatus("Файл больше 10 МБ.");
+        return;
+    }
+
+    const fileName =
+        Date.now() + "-" +
+        Math.random().toString(36).slice(2) + "." + ext;
+
+    galleryBusy = true;
+    updateGalleryButtons();
+    showGalleryStatus("Загрузка фотографии...");
+
+    try {
+        const { error } = await newsDb.storage
+            .from("gallery")
+            .upload(fileName, file, {
+                contentType: file.type,
+                upsert: false
+            });
+
+        if (error) throw error;
+
+        galleryFile.value = "";
+
+        const loaded = await loadGallery();
+
+        showGalleryStatus(loaded
+            ? "Фотография успешно добавлена!"
+            : "Фотография загружена, но список не обновился.");
+
+    } catch (error) {
+        showGalleryStatus("Ошибка загрузки: " + error.message);
+
+    } finally {
+        galleryBusy = false;
+        updateGalleryButtons();
+    }
+});
+
+async function deleteGalleryPhoto(name) {
+    if (!galleryIsAdmin || !newsDb || galleryBusy) return;
+
+    if (!(await confirmGalleryDelete())) return;
+
+    galleryBusy = true;
+    updateGalleryButtons();
+
+    try {
+        const { data, error } = await newsDb.storage
+            .from("gallery")
+            .remove([name]);
+
+        if (error) throw error;
+
+        if (!data?.length) {
+            throw new Error("Фотография не удалена.");
+        }
+
+        const loaded = await loadGallery();
+
+        showGalleryStatus(loaded
+            ? "Фотография удалена!"
+            : "Фотография удалена, но список не обновился.");
+
+    } catch (error) {
+        showGalleryStatus("Ошибка удаления: " + error.message);
+
+    } finally {
+        galleryBusy = false;
+        updateGalleryButtons();
+    }
+}
+
+galleryClose.addEventListener("click", () => {
+    galleryViewer.close();
+});
+
+galleryViewer.addEventListener("click", event => {
+    if (event.target === galleryViewer) {
+        galleryViewer.close();
+    }
+});
+
+galleryViewer.addEventListener("close", () => {
+    galleryLarge.removeAttribute("src");
+});
+
+if (newsDb) {
+    newsDb.auth.onAuthStateChange((_event, session) => {
+        galleryIsAdmin = session?.user?.id === OWNER_ID;
+
+        if (!galleryIsAdmin) {
+            galleryFile.value = "";
+        }
+
+        updateGalleryButtons();
+    });
+
+    loadGallery();
+} else {
+    showGalleryStatus("Нет подключения к базе данных.");
+}function confirmGalleryDelete() {
+    return new Promise(resolve => {
+        const dialog = document.createElement("dialog");
+
+        dialog.className = "gallery-confirm";
+        dialog.setAttribute("aria-label", "Удаление фотографии");
+
+        dialog.innerHTML = `
+            <h3>Удалить фотографию?</h3>
+            <p>Это действие нельзя отменить.</p>
+            <form method="dialog">
+                <button value="cancel" autofocus>
+                    Отмена
+                </button>
+                <button value="delete" class="confirm-delete">
+                    Удалить
+                </button>
+            </form>
+        `;
+
+        document.body.append(dialog);
+
+        dialog.addEventListener("close", () => {
+            const confirmed = dialog.returnValue === "delete";
+            dialog.remove();
+            resolve(confirmed);
+        }, { once: true });
+
+        dialog.showModal();
+    });
 }

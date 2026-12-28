@@ -58,7 +58,30 @@
 
         <section id="photos">
             <h2>Фотографии</h2>
-            <p>Здесь появятся мои фотографии.</p>
+            <div id="gallery-admin" hidden>
+    <label for="gallery-file">Выбери фотографию</label>
+
+    <input type="file" id="gallery-file"
+        accept="image/jpeg,image/png,image/webp">
+
+    <button type="button" id="gallery-upload"
+        class="about-button" disabled>
+        + Добавить фотографию
+    </button>
+</div>
+
+<p id="gallery-status" role="status" hidden></p>
+
+<p id="gallery-empty">Здесь появятся мои фотографии.</p>
+
+<div id="photo-gallery" class="photo-gallery"></div>
+
+<dialog id="gallery-viewer" aria-label="Просмотр фотографии">
+    <button type="button" id="gallery-close"
+        aria-label="Закрыть">×</button>
+
+    <img id="gallery-large" alt="Фотография">
+</dialog>
         </section>
 
         <section id="music">

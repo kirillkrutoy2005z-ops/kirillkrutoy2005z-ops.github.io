@@ -3,10 +3,151 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Кирилл Волков</title>
+    <title>Кирилл Волков — личный сайт</title>
+
+    <link rel="stylesheet" href="style.css">
 </head>
+
 <body>
-    <h1>Добро пожаловать на мой сайт!</h1>
-    <p>Меня зовут Кирилл Волков.</p>
+
+    <header>
+        <h1>Кирилл Волков</h1>
+        <p>Мой личный сайт</p>
+
+        <button type="button" class="theme-button">
+            Сменить тему
+        </button>
+    </header>
+
+    <nav aria-label="Меню сайта">
+        <a href="#home">Главная</a>
+        <a href="#about">Обо мне</a>
+        <a href="#photos">Фотографии</a>
+        <a href="#music">Выступления</a>
+        <a href="#news">Новости</a>
+    </nav>
+
+    <main>
+        <section id="home">
+            <h2>Добро пожаловать!</h2>
+            <p>Рад видеть вас на моём сайте.</p>
+        </section>
+
+        <section id="about">
+    <h2>Обо мне</h2>
+
+    <p id="about-text">Меня зовут Кирилл Волков.</p>
+
+    <button id="edit-about" class="about-button">
+        Редактировать
+    </button>
+
+    <div id="about-editor" hidden>
+        <textarea id="about-input" rows="6"
+                  placeholder="Напиши о себе..."></textarea>
+
+        <button id="save-about" class="about-button">
+            Сохранить
+        </button>
+
+        <button id="cancel-about" class="about-button">
+            Отмена
+        </button>
+    </div>
+        </section>
+
+        <section id="photos">
+            <h2>Фотографии</h2>
+            <p>Здесь появятся мои фотографии.</p>
+        </section>
+
+        <section id="music">
+            <h2>Выступления</h2>
+            <p>Мои музыкальные выступления.</p>
+        </section>
+
+        <section id="news">
+            <h2>Новости</h2>
+          <details id="admin-login">
+    <summary>Вход администратора</summary>
+
+    <form id="admin-login-form">
+        <label for="admin-email">Электронная почта</label>
+        <input type="email" id="admin-email" autocomplete="username" required>
+
+        <label for="admin-password">Пароль</label>
+        <input type="password" id="admin-password" autocomplete="current-password" required>
+
+        <button type="submit" class="about-button" disabled>
+            Войти
+        </button>
+    </form>
+</details>
+
+<button type="button" id="admin-logout" class="about-button" hidden>
+    Выйти
+</button>
+
+<p id="news-status" role="status"></p>
+
+<button type="button" id="add-news" class="about-button" hidden>
+    + Добавить новость
+</button>
+
+<form id="news-form" hidden>
+    <label for="news-title">Заголовок новости</label>
+
+    <input type="text" id="news-title"
+           placeholder="Название новости" required>
+
+    <label for="news-content">Текст новости</label>
+
+    <textarea id="news-content" rows="6"
+              placeholder="Напиши свою новость..." required></textarea>
+
+    <button type="submit" class="about-button">
+        Опубликовать
+    </button>
+
+    <button type="button" id="cancel-news" class="about-button">
+        Отмена
+    </button>
+</form>
+
+<div id="custom-news"></div>
+
+            <article class="news-card">
+                <time datetime="2026-12-28">28 декабря 2026</time>
+
+                <h3>Создание моего сайта</h3>
+
+                <p>Я начал разработку своего личного сайта!</p>
+
+                <details class="news-details">
+                    <summary>Подробнее</summary>
+                    <p>Здесь будут появляться новости о моём творчестве, выступлениях и других событиях.</p>
+                </details>
+
+                <button type="button" id="news-like" class="news-like" aria-label="Нравится" aria-pressed="false">
+                    <span aria-hidden="true">♥</span>
+                </button>
+            </article>
+        </section>
+    </main>
+
+    <footer>
+        <p>© 2026 Кирилл Волков</p>
+        <a href="#" id="back-to-top" class="back-to-top" aria-label="Вернуться наверх">
+    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 19V5M5 12L12 5L19 12"/>
+    </svg>
+        </a>
+      <button type="button" id="share-site" class="share-button">
+    Поделиться сайтом
+      </button>
+    </footer>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="script.js"></script>
+
 </body>
 </html>
